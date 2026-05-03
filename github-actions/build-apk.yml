@@ -1,0 +1,108 @@
+name: Build APK Walkie Johor
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'app/**'
+  workflow_dispatch:  # Bisa dipicu manual dari GitHub
+
+jobs:
+  build-apk:
+    name: Build APK Android
+    runs-on: ubuntu-latest
+
+    steps:
+      # ─── 1. CHECKOUT ────────────────────────────────────────────────────────
+      - name: Checkout kode
+        uses: actions/checkout@v4
+
+      # ─── 2. SETUP JAVA ──────────────────────────────────────────────────────
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      # ─── 3. SETUP NODE ──────────────────────────────────────────────────────
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: app/package-lock.json
+
+      # ─── 4. INSTALL DEPENDENCIES ────────────────────────────────────────────
+      - name: Install npm dependencies
+        working-directory: app
+        run: npm ci
+
+      # ─── 5. SETUP ANDROID SDK ───────────────────────────────────────────────
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      # ─── 6. CACHE GRADLE ────────────────────────────────────────────────────
+      - name: Cache Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            app/android/.gradle
+          key: gradle-${{ hashFiles('app/android/**/*.gradle*', 'app/android/gradle-wrapper.properties') }}
+          restore-keys: gradle-
+
+      # ─── 7. BUAT KEYSTORE UNTUK SIGNING ─────────────────────────────────────
+      # Secret KEYSTORE_BASE64 diisi dari: base64 -w0 walkie-johor.keystore
+      - name: Decode keystore
+        if: ${{ env.KEYSTORE_BASE64 != '' }}
+        working-directory: app/android/app
+        run: echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 --decode > walkie-johor.keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+
+      # ─── 8. BUILD APK RELEASE ───────────────────────────────────────────────
+      - name: Build APK Release
+        working-directory: app/android
+        run: ./gradlew assembleRelease --no-daemon
+        env:
+          KEYSTORE_PATH:     walkie-johor.keystore
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS:         ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD:      ${{ secrets.KEY_PASSWORD }}
+
+      # ─── 9. RENAME APK ──────────────────────────────────────────────────────
+      - name: Rename APK
+        run: |
+          VERSION=$(date +%Y%m%d-%H%M)
+          cp app/android/app/build/outputs/apk/release/app-release.apk \
+             walkie-johor-v${VERSION}.apk
+          echo "APK_NAME=walkie-johor-v${VERSION}.apk" >> $GITHUB_ENV
+
+      # ─── 10. UPLOAD ARTIFACT ────────────────────────────────────────────────
+      - name: Upload APK sebagai artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.APK_NAME }}
+          path: ${{ env.APK_NAME }}
+          retention-days: 30
+
+      # ─── 11. (OPSIONAL) BUAT GITHUB RELEASE ────────────────────────────────
+      - name: Buat GitHub Release
+        if: github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ github.run_number }}
+          name: "Walkie Johor v${{ github.run_number }}"
+          body: |
+            Build otomatis dari commit ${{ github.sha }}
+            
+            **Cara install:**
+            1. Download APK di bawah
+            2. Di HP: Pengaturan → Keamanan → Izinkan sumber tidak dikenal
+            3. Install APK
+          files: ${{ env.APK_NAME }}
+          draft: false
+          prerelease: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

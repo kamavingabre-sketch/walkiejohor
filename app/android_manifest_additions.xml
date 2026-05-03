@@ -1,0 +1,31 @@
+<!-- Tambahkan permissions ini ke android/app/src/main/AndroidManifest.xml -->
+<!-- Di dalam tag <manifest> sebelum <application> -->
+
+<!-- Wajib: Rekam audio untuk PTT -->
+<uses-permission android:name="android.permission.RECORD_AUDIO" />
+
+<!-- Wajib: Koneksi internet ke server -->
+<uses-permission android:name="android.permission.INTERNET" />
+<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+<!-- Wajib: Background service agar walkie tetap aktif -->
+<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+<uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+
+<!-- Wajib: Cegah layar mati saat PTT aktif -->
+<uses-permission android:name="android.permission.WAKE_LOCK" />
+
+<!-- Opsional: Simpan rekaman ke penyimpanan -->
+<uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
+<uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
+
+<!-- Opsional: Vibrasi saat ada siaran darurat -->
+<uses-permission android:name="android.permission.VIBRATE" />
+
+<!-- Di dalam <application> tag, tambahkan service berikut: -->
+<!--
+<service
+    android:name="com.asterinet.reaction.bgactions.RNBackgroundActionsTask"
+    android:foregroundServiceType="microphone"
+    android:exported="false" />
+-->
